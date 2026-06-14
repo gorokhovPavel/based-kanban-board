@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>To-Do Kanban Board</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card-bg: #ffffff;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+    --accent: #4f46e5;
+    --accent-hover: #4338ca;
+    --radius: 12px;
+    --shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    --shadow-hover: 0 6px 16px rgba(0, 0, 0, 0.1);
+
+    --low: #16a34a;
+    --low-bg: #dcfce7;
+    --medium: #d97706;
+    --medium-bg: #fef3c7;
+    --high: #dc2626;
+    --high-bg: #fee2e2;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px;
+  }
+
+  .app {
+    max-width: 1300px;
+    margin: 0 auto;
+  }
+
+  header.app-header {
+    text-align: center;
+    margin-bottom: 24px;
+  }
+
+  header.app-header h1 {
+    margin: 0 0 4px;
+    font-size: 28px;
+    font-weight: 700;
+  }
+
+  header.app-header p {
+    margin: 0 0 12px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  .trash-toggle-btn {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text);
+    transition: background 0.15s, border-color 0.15s;
+  }
+
+  .trash-toggle-btn:hover {
+    background: #f3f4f6;
+  }
+
+  .trash-toggle-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .trash-toggle-btn .count-badge {
+    background: #f3f4f6;
+  }
+
+  /* ===== Add task form ===== */
+  .task-form {
+    background: var(--card-bg);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 20px;
+    margin-bottom: 28px;
+    display: grid;
+    grid-template-columns: 1.2fr 2fr 0.8fr auto;
+    gap: 12px;
+    align-items: start;
+  }
+
+  .form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .form-field label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .task-form input,
+  .task-form textarea,
+  .task-form select,
+  .modal input,
+  .modal textarea,
+  .modal select {
+    font-family: inherit;
+    font-size: 14px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--text);
+    resize: vertical;
+    min-height: 42px;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    width: 100%;
+  }
+
+  .task-form input:focus,
+  .task-form textarea:focus,
+  .task-form select:focus,
+  .modal input:focus,
+  .modal textarea:focus,
+  .modal select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+  }
+
+  .task-form button {
+    align-self: end;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 11px 22px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.05s;
+    white-space: nowrap;
+  }
+
+  .task-form button:hover {
+    background: var(--accent-hover);
+  }
+
+  .task-form button:active {
+    transform: scale(0.98);
+  }
+
+  /* ===== Board ===== */
+  .board {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+
+  .column {
+    background: #ebeef5;
+    border-radius: var(--radius);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    min-height: 200px;
+    transition: background 0.15s, box-shadow 0.15s;
+  }
+
+  .column.drag-over {
+    background: #dde2f0;
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+
+  .column-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+    padding: 0 4px;
+  }
+
+  .column-header h2 {
+    font-size: 15px;
+    font-weight: 700;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .column-header .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  .column[data-column="todo"] .dot { background: #9ca3af; }
+  .column[data-column="inprogress"] .dot { background: #3b82f6; }
+  .column[data-column="done"] .dot { background: #22c55e; }
+
+  .count-badge {
+    background: #fff;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+  }
+
+  .card-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1;
+    min-height: 60px;
+  }
+
+  .empty-placeholder {
+    color: var(--muted);
+    font-size: 13px;
+    text-align: center;
+    padding: 24px 8px;
+    border: 2px dashed #d1d5db;
+    border-radius: 10px;
+  }
+
+  /* ===== Card ===== */
+  .card {
+    background: var(--card-bg);
+    border-radius: 10px;
+    padding: 14px;
+    box-shadow: var(--shadow);
+    cursor: grab;
+    border-left: 4px solid var(--border);
+    transition: box-shadow 0.15s, transform 0.1s, opacity 0.15s, background 0.15s;
+  }
+
+  .card:hover {
+    box-shadow: var(--shadow-hover);
+  }
+
+  .card.dragging {
+    opacity: 0.5;
+    transform: scale(0.98);
+  }
+
+  .card[data-priority="low"] { border-left-color: var(--low); }
+  .card[data-priority="medium"] { border-left-color: var(--medium); }
+  .card[data-priority="high"] { border-left-color: var(--high); }
+
+  .card.completed {
+    opacity: 0.65;
+  }
+
+  .card.completed .card-title {
+    text-decoration: line-through;
+    color: var(--muted);
+  }
+
+  .card.important {
+    background: linear-gradient(135deg, #fffbeb 0%, #ffffff 65%);
+    box-shadow: 0 0 0 2px #fbbf24, var(--shadow);
+  }
+
+  .card.important:hover {
+    box-shadow: 0 0 0 2px #fbbf24, var(--shadow-hover);
+  }
+
+  .card.trashed {
+    cursor: default;
+  }
+
+  .card.trashed .card-description,
+  .card.trashed .card-status,
+  .card.trashed .card-meta,
+  .card.trashed .card-actions {
+    margin-left: 0;
+  }
+
+  @keyframes statusFlash {
+    0% { transform: scale(0.96); box-shadow: 0 0 0 5px rgba(79, 70, 229, 0.35); }
+    60% { transform: scale(1.015); }
+    100% { transform: scale(1); }
+  }
+
+  .card.flash {
+    animation: statusFlash 0.6s ease-out;
+  }
+
+  .card-top {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .card-checkbox {
+    margin-top: 3px;
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    cursor: pointer;
+    accent-color: var(--accent);
+  }
+
+  .card-title {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.35;
+    flex: 1;
+    word-break: break-word;
+  }
+
+  .star-btn {
+    border: none;
+    background: none;
+    cursor: pointer;
+    font-size: 18px;
+    line-height: 1;
+    color: #d1d5db;
+    padding: 0;
+    flex-shrink: 0;
+    transition: color 0.15s, transform 0.1s;
+  }
+
+  .star-btn:hover {
+    transform: scale(1.15);
+  }
+
+  .star-btn.active {
+    color: #f59e0b;
+  }
+
+  .card-description {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.5;
+    margin: 0 0 10px 26px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .card-status {
+    display: inline-flex;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 700;
+    margin: 0 0 8px 26px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    padding: 2px 8px;
+    border-radius: 6px;
+  }
+
+  .card-status.todo { color: #6b7280; background: #f3f4f6; }
+  .card-status.inprogress { color: #2563eb; background: #dbeafe; }
+  .card-status.done { color: #16a34a; background: #dcfce7; }
+
+  .card-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-left: 26px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .priority-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .priority-badge.low { color: var(--low); background: var(--low-bg); }
+  .priority-badge.medium { color: var(--medium); background: var(--medium-bg); }
+  .priority-badge.high { color: var(--high); background: var(--high-bg); }
+
+  .card-date {
+    font-size: 11px;
+    color: #9ca3af;
+  }
+
+  .card-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-left: 26px;
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
+  }
+
+  .card-actions button {
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    font-size: 12px;
+    border-radius: 6px;
+    padding: 5px 9px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+    line-height: 1;
+  }
+
+  .card-actions button:hover {
+    background: #f3f4f6;
+  }
+
+  .card-actions button:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  .card-actions .delete-btn {
+    color: var(--high);
+    border-color: #fecaca;
+    margin-left: auto;
+  }
+
+  .card-actions .delete-btn:hover {
+    background: var(--high-bg);
+  }
+
+  .card-actions .restore-btn {
+    color: var(--low);
+    border-color: #bbf7d0;
+  }
+
+  .card-actions .restore-btn:hover {
+    background: var(--low-bg);
+  }
+
+  .card-actions .permanent-delete-btn {
+    color: var(--high);
+    border-color: #fecaca;
+    margin-left: auto;
+  }
+
+  .card-actions .permanent-delete-btn:hover {
+    background: var(--high-bg);
+  }
+
+  /* ===== Trash section ===== */
+  .trash-section {
+    margin-top: 24px;
+    background: #f1eeec;
+    border: 1px solid #e7e1df;
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+
+  .trash-section[hidden] {
+    display: none;
+  }
+
+  .trash-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+    padding: 0 4px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .trash-header h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .clear-trash-btn {
+    background: #fff;
+    border: 1px solid #fecaca;
+    color: var(--high);
+    border-radius: 8px;
+    padding: 7px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  .clear-trash-btn:hover {
+    background: var(--high-bg);
+  }
+
+  .trash-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 12px;
+  }
+
+  /* ===== Modal ===== */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 1000;
+  }
+
+  .modal-overlay[hidden] {
+    display: none;
+  }
+
+  .modal {
+    background: #fff;
+    border-radius: var(--radius);
+    padding: 24px;
+    width: 100%;
+    max-width: 480px;
+    box-shadow: var(--shadow-hover);
+    animation: modalPop 0.18s ease-out;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+
+  @keyframes modalPop {
+    from { transform: scale(0.95); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
+  .modal h2 {
+    margin: 0 0 16px;
+    font-size: 18px;
+  }
+
+  .modal .form-field {
+    margin-bottom: 14px;
+  }
+
+  .form-field-checkbox label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+    text-transform: none;
+    letter-spacing: normal;
+  }
+
+  .form-field-checkbox input {
+    width: 16px;
+    height: 16px;
+    min-height: auto;
+    accent-color: var(--accent);
+  }
+
+  .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 8px;
+  }
+
+  .btn-secondary {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 18px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    color: var(--text);
+    transition: background 0.15s;
+  }
+
+  .btn-secondary:hover {
+    background: #f3f4f6;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 18px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  .btn-primary:hover {
+    background: var(--accent-hover);
+  }
+
+  /* ===== Responsive ===== */
+  @media (max-width: 900px) {
+    .task-form {
+      grid-template-columns: 1fr 1fr;
+    }
+    .task-form button {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 640px) {
+    body {
+      padding: 14px;
+    }
+    .task-form {
+      grid-template-columns: 1fr;
+    }
+    .board {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="app-header">
+    <h1>📋 Kanban To-Do Board</h1>
+    <p>Управляйте задачами: добавляйте, перетаскивайте и отмечайте выполненными</p>
+    <button type="button" class="trash-toggle-btn" id="trash-toggle">
+      🗑 Корзина <span class="count-badge" data-count="trash">0</span>
+    </button>
+  </header>
+
+  <form class="task-form" id="task-form">
+    <div class="form-field">
+      <label for="task-title">Название задачи</label>
+      <input type="text" id="task-title" placeholder="Например, Подготовить отчёт" required maxlength="100">
+    </div>
+    <div class="form-field">
+      <label for="task-description">Описание</label>
+      <textarea id="task-description" placeholder="Подробности задачи..." rows="1"></textarea>
+    </div>
+    <div class="form-field">
+      <label for="task-priority">Приоритет</label>
+      <select id="task-priority">
+        <option value="low">Низкий</option>
+        <option value="medium" selected>Средний</option>
+        <option value="high">Высокий</option>
+      </select>
+    </div>
+    <button type="submit">+ Добавить задачу</button>
+  </form>
+
+  <main class="board">
+    <section class="column" data-column="todo">
+      <div class="column-header">
+        <h2><span class="dot"></span>К выполнению</h2>
+        <span class="count-badge" data-count="todo">0</span>
+      </div>
+      <div class="card-list" data-list="todo"></div>
+    </section>
+
+    <section class="column" data-column="inprogress">
+      <div class="column-header">
+        <h2><span class="dot"></span>В процессе</h2>
+        <span class="count-badge" data-count="inprogress">0</span>
+      </div>
+      <div class="card-list" data-list="inprogress"></div>
+    </section>
+
+    <section class="column" data-column="done">
+      <div class="column-header">
+        <h2><span class="dot"></span>Выполнено</h2>
+        <span class="count-badge" data-count="done">0</span>
+      </div>
+      <div class="card-list" data-list="done"></div>
+    </section>
+  </main>
+
+  <section class="trash-section" id="trash-section" hidden>
+    <div class="trash-header">
+      <h2>🗑 Корзина</h2>
+      <button type="button" class="clear-trash-btn" id="clear-trash-btn">Очистить корзину</button>
+    </div>
+    <div class="card-list trash-list" data-list="trash"></div>
+  </section>
+</div>
+
+<!-- Edit modal -->
+<div class="modal-overlay" id="modal-overlay" hidden>
+  <div class="modal">
+    <h2>Редактировать задачу</h2>
+    <form id="edit-form">
+      <div class="form-field">
+        <label for="edit-title">Название задачи</label>
+        <input type="text" id="edit-title" required maxlength="100">
+      </div>
+      <div class="form-field">
+        <label for="edit-description">Описание</label>
+        <textarea id="edit-description" rows="4"></textarea>
+      </div>
+      <div class="form-field">
+        <label for="edit-priority">Приоритет</label>
+        <select id="edit-priority">
+          <option value="low">Низкий</option>
+          <option value="medium">Средний</option>
+          <option value="high">Высокий</option>
+        </select>
+      </div>
+      <div class="form-field form-field-checkbox">
+        <label><input type="checkbox" id="edit-important"> Важная задача</label>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="modal-cancel">Отмена</button>
+        <button type="submit" class="btn-primary">Сохранить</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = 'kanban-tasks';
+  const COLUMNS = ['todo', 'inprogress', 'done'];
+  const PRIORITY_LABELS = { low: 'Низкий', medium: 'Средний', high: 'Высокий' };
+  const STATUS_LABELS = { todo: 'К выполнению', inprogress: 'В процессе', done: 'Выполнено' };
+
+  let tasks = loadTasks();
+  let justMovedId = null;
+
+  const form = document.getElementById('task-form');
+  const titleInput = document.getElementById('task-title');
+  const descriptionInput = document.getElementById('task-description');
+  const priorityInput = document.getElementById('task-priority');
+
+  const trashToggleBtn = document.getElementById('trash-toggle');
+  const trashSection = document.getElementById('trash-section');
+  const clearTrashBtn = document.getElementById('clear-trash-btn');
+
+  const modalOverlay = document.getElementById('modal-overlay');
+  const editForm = document.getElementById('edit-form');
+  const editTitle = document.getElementById('edit-title');
+  const editDescription = document.getElementById('edit-description');
+  const editPriority = document.getElementById('edit-priority');
+  const editImportant = document.getElementById('edit-important');
+  let editingTaskId = null;
+
+  function loadTasks() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return parsed.map(task => ({
+        important: false,
+        trashed: false,
+        ...task
+      }));
+    } catch (e) {
+      console.error('Не удалось загрузить задачи из localStorage', e);
+      return [];
+    }
+  }
+
+  function saveTasks() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+  }
+
+  function generateId() {
+    return 'task-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+  }
+
+  function formatDate(isoString) {
+    const date = new Date(isoString);
+    return date.toLocaleDateString('ru-RU', { day: '2-digit', month: 'short', year: 'numeric' });
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function render() {
+    COLUMNS.forEach(column => {
+      const list = document.querySelector(`.card-list[data-list="${column}"]`);
+      const columnTasks = tasks.filter(t => t.column === column && !t.trashed);
+
+      document.querySelector(`.count-badge[data-count="${column}"]`).textContent = columnTasks.length;
+
+      if (columnTasks.length === 0) {
+        list.innerHTML = '<div class="empty-placeholder">Нет задач</div>';
+        return;
+      }
+
+      list.innerHTML = columnTasks.map(task => renderCard(task, column)).join('');
+    });
+
+    const trashTasks = tasks.filter(t => t.trashed);
+    const trashList = document.querySelector('.card-list[data-list="trash"]');
+    document.querySelector('.count-badge[data-count="trash"]').textContent = trashTasks.length;
+
+    if (trashTasks.length === 0) {
+      trashList.innerHTML = '<div class="empty-placeholder">Корзина пуста</div>';
+    } else {
+      trashList.innerHTML = trashTasks.map(renderTrashCard).join('');
+    }
+
+    if (justMovedId) {
+      const movedId = justMovedId;
+      setTimeout(() => {
+        if (justMovedId === movedId) justMovedId = null;
+      }, 700);
+    }
+  }
+
+  function renderCard(task, column) {
+    const colIndex = COLUMNS.indexOf(column);
+    const isFirst = colIndex === 0;
+    const isLast = colIndex === COLUMNS.length - 1;
+    const completedClass = task.completed ? ' completed' : '';
+    const importantClass = task.important ? ' important' : '';
+    const flashClass = task.id === justMovedId ? ' flash' : '';
+
+    return `
+      <article class="card${completedClass}${importantClass}${flashClass}" draggable="true" data-id="${task.id}" data-priority="${task.priority}">
+        <div class="card-top">
+          <input type="checkbox" class="card-checkbox" ${task.completed ? 'checked' : ''} title="Отметить выполненным">
+          <span class="card-title">${escapeHtml(task.title)}</span>
+          <button type="button" class="star-btn${task.important ? ' active' : ''}" title="Отметить как важную">★</button>
+        </div>
+        ${task.description ? `<p class="card-description">${escapeHtml(task.description)}</p>` : ''}
+        <div class="card-status ${task.column}">Статус: ${STATUS_LABELS[task.column]}</div>
+        <div class="card-meta">
+          <span class="priority-badge ${task.priority}">${PRIORITY_LABELS[task.priority]}</span>
+          <span class="card-date">${formatDate(task.createdAt)}</span>
+        </div>
+        <div class="card-actions">
+          <button type="button" class="move-back-btn" ${isFirst ? 'disabled' : ''} title="Переместить назад">← Назад</button>
+          <button type="button" class="move-forward-btn" ${isLast ? 'disabled' : ''} title="Переместить вперёд">Вперёд →</button>
+          <button type="button" class="delete-btn" title="Удалить в корзину">🗑 Удалить</button>
+        </div>
+      </article>
+    `;
+  }
+
+  function renderTrashCard(task) {
+    const importantClass = task.important ? ' important' : '';
+    const flashClass = task.id === justMovedId ? ' flash' : '';
+
+    return `
+      <article class="card trashed${importantClass}${flashClass}" data-id="${task.id}" data-priority="${task.priority}">
+        <div class="card-top">
+          <span class="card-title">${escapeHtml(task.title)}</span>
+        </div>
+        ${task.description ? `<p class="card-description">${escapeHtml(task.description)}</p>` : ''}
+        <div class="card-status ${task.column}">Была в колонке: ${STATUS_LABELS[task.column]}</div>
+        <div class="card-meta">
+          <span class="priority-badge ${task.priority}">${PRIORITY_LABELS[task.priority]}</span>
+          <span class="card-date">${formatDate(task.createdAt)}</span>
+        </div>
+        <div class="card-actions">
+          <button type="button" class="restore-btn" title="Восстановить задачу">↩ Восстановить</button>
+          <button type="button" class="permanent-delete-btn" title="Удалить навсегда">Удалить навсегда</button>
+        </div>
+      </article>
+    `;
+  }
+
+  // ===== Add task =====
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const title = titleInput.value.trim();
+    if (!title) return;
+
+    tasks.push({
+      id: generateId(),
+      title,
+      description: descriptionInput.value.trim(),
+      priority: priorityInput.value,
+      column: 'todo',
+      completed: false,
+      important: false,
+      trashed: false,
+      createdAt: new Date().toISOString()
+    });
+
+    saveTasks();
+    render();
+
+    form.reset();
+    priorityInput.value = 'medium';
+    titleInput.focus();
+  });
+
+  // ===== Card interactions (delegated) =====
+  document.querySelector('.board').addEventListener('click', e => {
+    const card = e.target.closest('.card');
+    if (!card) return;
+    const id = card.dataset.id;
+    const task = tasks.find(t => t.id === id);
+    if (!task) return;
+
+    if (e.target.classList.contains('delete-btn')) {
+      task.trashed = true;
+      saveTasks();
+      render();
+      return;
+    }
+
+    if (e.target.classList.contains('star-btn')) {
+      task.important = !task.important;
+      saveTasks();
+      render();
+      return;
+    }
+
+    if (e.target.classList.contains('move-forward-btn')) {
+      const idx = COLUMNS.indexOf(task.column);
+      if (idx < COLUMNS.length - 1) {
+        task.column = COLUMNS[idx + 1];
+        justMovedId = task.id;
+        saveTasks();
+        render();
+      }
+      return;
+    }
+
+    if (e.target.classList.contains('move-back-btn')) {
+      const idx = COLUMNS.indexOf(task.column);
+      if (idx > 0) {
+        task.column = COLUMNS[idx - 1];
+        justMovedId = task.id;
+        saveTasks();
+        render();
+      }
+      return;
+    }
+
+    // Ignore clicks on any other interactive element (e.g. checkbox)
+    if (e.target.closest('input, button')) return;
+
+    openEditModal(task);
+  });
+
+  document.querySelector('.board').addEventListener('change', e => {
+    if (!e.target.classList.contains('card-checkbox')) return;
+    const card = e.target.closest('.card');
+    const task = tasks.find(t => t.id === card.dataset.id);
+    if (!task) return;
+    task.completed = e.target.checked;
+    saveTasks();
+    render();
+  });
+
+  // ===== Trash interactions =====
+  document.querySelector('.trash-list').addEventListener('click', e => {
+    const card = e.target.closest('.card');
+    if (!card) return;
+    const id = card.dataset.id;
+    const task = tasks.find(t => t.id === id);
+    if (!task) return;
+
+    if (e.target.classList.contains('restore-btn')) {
+      task.trashed = false;
+      justMovedId = task.id;
+      saveTasks();
+      render();
+      return;
+    }
+
+    if (e.target.classList.contains('permanent-delete-btn')) {
+      if (confirm('Удалить задачу навсегда? Это действие необратимо.')) {
+        tasks = tasks.filter(t => t.id !== id);
+        saveTasks();
+        render();
+      }
+      return;
+    }
+  });
+
+  trashToggleBtn.addEventListener('click', () => {
+    trashSection.hidden = !trashSection.hidden;
+    trashToggleBtn.classList.toggle('active', !trashSection.hidden);
+  });
+
+  clearTrashBtn.addEventListener('click', () => {
+    const trashCount = tasks.filter(t => t.trashed).length;
+    if (trashCount === 0) return;
+    if (confirm('Очистить корзину полностью? Это действие необратимо.')) {
+      tasks = tasks.filter(t => !t.trashed);
+      saveTasks();
+      render();
+    }
+  });
+
+  // ===== Edit modal =====
+  function openEditModal(task) {
+    editingTaskId = task.id;
+    editTitle.value = task.title;
+    editDescription.value = task.description || '';
+    editPriority.value = task.priority;
+    editImportant.checked = !!task.important;
+    modalOverlay.hidden = false;
+    editTitle.focus();
+  }
+
+  function closeEditModal() {
+    modalOverlay.hidden = true;
+    editingTaskId = null;
+  }
+
+  document.getElementById('modal-cancel').addEventListener('click', closeEditModal);
+
+  modalOverlay.addEventListener('click', e => {
+    if (e.target === modalOverlay) closeEditModal();
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !modalOverlay.hidden) closeEditModal();
+  });
+
+  editForm.addEventListener('submit', e => {
+    e.preventDefault();
+    const task = tasks.find(t => t.id === editingTaskId);
+    if (!task) return;
+
+    const title = editTitle.value.trim();
+    if (!title) return;
+
+    task.title = title;
+    task.description = editDescription.value.trim();
+    task.priority = editPriority.value;
+    task.important = editImportant.checked;
+
+    saveTasks();
+    render();
+    closeEditModal();
+  });
+
+  // ===== Drag and Drop =====
+  document.querySelector('.board').addEventListener('dragstart', e => {
+    const card = e.target.closest('.card');
+    if (!card) return;
+    card.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', card.dataset.id);
+  });
+
+  document.querySelector('.board').addEventListener('dragend', e => {
+    const card = e.target.closest('.card');
+    if (card) card.classList.remove('dragging');
+  });
+
+  document.querySelectorAll('.column').forEach(column => {
+    column.addEventListener('dragover', e => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      column.classList.add('drag-over');
+    });
+
+    column.addEventListener('dragleave', () => {
+      column.classList.remove('drag-over');
+    });
+
+    column.addEventListener('drop', e => {
+      e.preventDefault();
+      column.classList.remove('drag-over');
+      const id = e.dataTransfer.getData('text/plain');
+      const task = tasks.find(t => t.id === id);
+      if (!task) return;
+      if (task.column !== column.dataset.column) {
+        task.column = column.dataset.column;
+        justMovedId = task.id;
+        saveTasks();
+        render();
+      }
+    });
+  });
+
+  render();
+</script>
+</body>
+</html>
